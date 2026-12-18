@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Eclipse Court</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e21;color:#ffeac2;font:17px Georgia;text-align:center;overflow:hidden}
+main{position:absolute;left:50%;top:50%;width:1280px;height:800px;background:radial-gradient(ellipse at 50% 35%,#493055,#171936 54%,#080e20);transform-origin:center}
+main:after{content:"";position:absolute;inset:17px;border:1px solid #be945877;pointer-events:none}
+header,footer{display:flex;align-items:center;justify-content:space-between;margin:0 56px;height:87px}
+b,small,button{font: bold 14px Arial;letter-spacing:2px;text-transform:uppercase}
+button{cursor:pointer;color:inherit;background:#171932;border:1px solid #be9458;padding:14px 23px;border-radius:6px}
+button:hover{filter:brightness(1.25)}button:disabled{opacity:.52;cursor:default}
+.gold{background:linear-gradient(#ffe4a0,#e0a55d);color:#241328;box-shadow:0 4px #8b5240}
+#sky{position:absolute;inset:0;pointer-events:none}
+section{position:relative;height:315px;display:grid;place-content:center;justify-items:center}
+h1{font:normal 84px Georgia;margin:0;letter-spacing:5px;text-transform:uppercase;text-shadow:0 5px 18px #080718}
+p{line-height:1.55;margin:12px}
+#hand{display:flex;justify-content:center;gap:18px;height:275px}
+.card{position:relative;padding:5px;width:202px;height:268px;border:2px solid #efc880;border-radius:14px;background:linear-gradient(160deg,var(--t),#11132b 72%);box-shadow:0 9px 15px #070918;transition:.2s;font:24px Georgia;letter-spacing:0}
+.card:hover:enabled{transform:translateY(-12px)}
+.card:before{content:"";position:absolute;inset:6px;border:1px solid #ffe0a088;border-radius:9px}
+.card i{position:absolute;top:11px;left:11px;background:#09122a;border:2px solid #f1c583;width:37px;height:37px;line-height:32px;border-radius:50%}
+.card span{display:block;font:16px/22px Arial;margin:7px 10px;height:47px;color:white}
+.card small{position:absolute;right:15px;top:19px}
+#status{height:53px;font: bold 18px Arial;letter-spacing:2px}
+dialog{width:530px;background:#1d1c38;color:inherit;border:1px solid gold;padding:32px;font-size:20px}dialog::backdrop{background:#070822cc}
+.back{display:inline-grid;place-items:center;width:82px;height:112px;border:4px double #f7c77f;border-radius:7px;margin:6px;background:repeating-linear-gradient(45deg,#482443 0 5px,#582443 5px 7px);font-size:38px}
+section{height:281px}
+.card span{text-transform:none}
+.back{width:108px;font:16px/1.4 Georgia;border-color:#956078;color:#ffdbbf}
+.chosen{border-color:#ffdb84;box-shadow:0 0 24px #ff9a4977;transform:translateY(-6px)}
+.crest{font-size:46px;color:#ffe495;text-shadow:0 0 20px orange}
+@keyframes pulse{from{transform:translateY(8px);opacity:.6}}
+section{animation:pulse .32s}
+</style>
+<main>
+<svg id="sky" width="1280" height="800"></svg>
+<header><b>✦　 Eclipse Court</b><b id="round"></b><div><button onclick="guide.showModal()">Rules</button> <button onclick="reset()">Restart</button></div></header>
+<section id="court"></section>
+<div id="status"></div><div id="hand"></div>
+<footer><b id="life"></b><b id="mana"></b><button class="gold" id="next" onclick="advance()"></button></footer>
+</main>
+<dialog id="guide"><h2>How to duel</h2>
+<p>Reduce the Regent from 36 life to zero. Your rival announces its strike and armor before you act. Armor absorbs damage first and expires each round.</p>
+<p>Spend up to 4 stars. Click or press 1–5 to play a card. Costs appear at top left. Play a card before Nova to empower it. End with Enter to take the strike and draw back to five. Unused cards stay.</p>
+<button onclick="guide.close()">Return</button></dialog>
+<script>
+const $=id=>document.getElementById(id)
+onresize=()=>document.querySelector('main').style.transform='translate(-50%,-50%) scale('+Math.min(innerWidth/1280,innerHeight/800)+')'
+onresize()
+$('sky').innerHTML=Array.from({length:210},(_,i)=>'<circle cx="'+i*397%1280+'" cy="'+i*i*17%800+'" r="'+(i%4/2)+'" fill="#fff2ba" opacity=".45"/>').join('')+
+[160,169,265,275,420].map(r=>'<circle cx="640" cy="258" r="'+r+'" stroke="#f3bd6744" fill="none"/>').join('')
+const cards=[
+['Flare',1,'Deal 4 damage','#c74a44','☀'],
+['Aegis',1,'Gain 5 armor','#287d91','⬡'],
+['Nova',2,'Deal 6 • 11 if played after another card','#9c4da1','✦'],
+['Bloom',2,'Heal 5 life and gain 4 armor','#24846b','❖'],
+['Lance',3,'Deal 13 damage','#b76a30','↑']]
+let hp,enemy,energy,shield,armor,attack,n,hand,played,phase,deck,seed,choice
+const moves=[['Frost',7,3],['Fang',11,0],['Veil',5,6],['Thorn',9,1]]
+function reset(){
+ hp=30;enemy=36;n=1;hand=[0,1,2,3,4];deck=[];seed=31
+ begin();phase='title';render()
+}
+function begin(){
+ phase='play';energy=4;played=shield=0
+ choice=hp<=11?1:enemy<14?2:(n-1)%4
+ attack=moves[choice][1]+Math.floor(n/4)
+ armor=moves[choice][2]
+ while(hand.length<5){
+ if(!deck.length)deck=[0,0,1,1,2,2,3,4,4,0]
+ seed=seed*16807%2147483647
+ hand.push(deck.splice(seed%deck.length,1)[0])
+ }
+ render()
+}
+function play(i){
+ const k=hand[i]
+ if(phase=='title'&&k!=null)phase='play'
+ if(phase!='play'||k==null||cards[k][1]>energy)return
+ energy-=cards[k][1];hand.splice(i,1)
+ let hit=[4,0,played?11:6,0,13][k]
+ if(k===1)shield+=5
+ if(k===3){hp=Math.min(30,hp+5);shield+=4}
+ enemy=Math.max(0,enemy-Math.max(0,hit-armor));armor=Math.max(0,armor-hit)
+ played++
+ if(!shot)$('court').animate([{transform:'translateY(-9px)',filter:'brightness(2)'},{}],300)
+ if(!enemy)phase='win'
+ render()
+}
+function advance(){
+ if(phase=='title'){phase='play';render();return}
+ if(phase!='play'){reset();return}
+ hp=Math.max(0,hp-Math.max(0,attack-shield))
+ if(!hp){phase='loss';render();return}
+ n++;begin()
+}
+function render(){
+ let active=phase=='play',title=phase=='title'
+ $('round').textContent='Round　'+n
+ $('court').innerHTML=active?'<b>THE REGENT　 ♥ '+enemy+' / 36　 •　Armor '+armor+'</b><p>'+moves.map(([name,a,d],j)=>'<i class="back '+(j===choice?'chosen':'')+'">'+name+'<br>Hit '+(a+Math.floor(n/4))+'<br>Armor '+d+'</i>').join('')+'</p><b>Incoming strike　'+attack+'　 •　 Life at risk　'+Math.max(0,attack-shield)+'</b>':
+ '<b>✦　 A celestial card duel　 ✦</b><h1>'+({title:'Eclipse Court',win:'Victory',loss:'Defeat'})[phase]+'</h1><p>'+(title?'Chain the constellations. Dethrone the Regent.':'Regent ♥ '+enemy+'　 •　 You ♥ '+hp+'　 •　 Score '+Math.max(0,(36-enemy)*10+hp*5-n*5))+'</p>'
+ if(!active)$('court').insertAdjacentHTML('afterbegin','<div class="crest">☽　♛　☾</div>')
+ $('status').textContent=active?'YOUR TURN   /   '+played+' PLAYED':title?'✧　 YOUR OPENING HAND　 ✧':'✧　 DUEL COMPLETE　 ✧'
+ $('hand').innerHTML=hand.map((k,i)=>{
+ let [name,cost,desc,color,icon]=cards[k]
+ if(k===2)desc=played?'Empowered • Deal 11':'Deal 6 • Deal 11 after another card'
+ icon=['☀','♜','✦','✿','⚔'][k]+'</text><g stroke="#ffdd92">'+Array.from({length:36},(_,j)=>'<path transform="rotate('+j*10+' 90 80)" d="M90 19v'+(j%3?5:13)+'"/>').join('')+'</g><path fill="#11132b" d="M4 120L28 86 51 121 65 109 88 136 113 111 126 122 160 85 176 120V148H4Z"/><path fill="'+color+'" d="M4 132L28 86 21 117 32 113 51 138 4 148M176 130L160 85 164 117 157 111 126 144 176 148"/><text>'
+ return '<button class="card" style="--t:'+color+'" onclick="play('+i+')" '+(!active&&!title||energy<cost?'disabled':'')+'><i>'+cost+'</i><small>'+(i+1)+'</small><svg width="180" height="148"><circle cx="90" cy="80" r="57" stroke="#ffc983" fill="#11132b66"/><text x="90" y="108" text-anchor="middle" font-size="83" fill="#ffe7a5">'+icon+'</text></svg>'+name+'<span>'+desc+'</span></button>'
+ }).join('')
+ $('life').textContent='♥　'+hp+' / 30　 •　 Armor '+shield
+ $('mana').textContent='Stars　'+ '✦ '.repeat(energy)+'✧ '.repeat(4-energy)
+ $('next').textContent=(active?'End turn':title?'Begin duel':'New duel')+'　↵'
+}
+onkeydown=e=>{if(!$('guide').open&&!e.repeat){if(e.key=='Enter'){e.preventDefault();advance()}else play(Number(e.key)-1)}}
+const shot=new URLSearchParams(location.search).get('shot')
+if(shot)$('court').style.animation='none'
+reset()
+if(shot){advance();if(shot=='play'){play(1);play(1)}
+if(shot=='end'||shot=='loss')while(phase=='play'){
+ if(shot=='end')for(let k of [0,2,4,1,3])play(hand.indexOf(k))
+ if(phase=='play')advance()
+}}
+</script>
